@@ -1,0 +1,66 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chime-reduce-ui"
+version = "0.1.0"
+description = "Web UI for CHIME FRB PypeIt data reduction pipeline"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.9"
+authors = [
+    {name = "CHIME/FRB Collaboration"}
+]
+keywords = ["astronomy", "spectroscopy", "pypeit", "frb", "chime"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Astronomy",
+]
+
+dependencies = [
+    "flask>=2.0",
+    "chime-ffff-pz",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "pytest-cov",
+    "black",
+    "ruff",
+]
+
+[project.scripts]
+chime-reduce-ui = "chime_reduce_ui.app:main"
+start_chime_reduce_ui = "chime_reduce_ui.app:main"
+
+[project.urls]
+Homepage = "https://github.com/CHIMEFRB/chime-reduce-ui"
+Repository = "https://github.com/CHIMEFRB/chime-reduce-ui"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["chime_reduce_ui*"]
+
+[tool.setuptools.package-data]
+chime_reduce_ui = [
+    "templates/*.html",
+    "static/css/*.css",
+    "static/js/*.js",
+]
+
+[tool.black]
+line-length = 100
+target-version = ["py39", "py310", "py311", "py312"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"

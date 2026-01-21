@@ -1,0 +1,11 @@
+# Core dependencies
+flask>=2.0
+
+# chime-ffff-pz should be installed separately or from local path
+# pip install -e /path/to/chime-ffff-pz
+
+# Development dependencies (optional)
+# pytest
+# pytest-cov
+# black
+# ruff

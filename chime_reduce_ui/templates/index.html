@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CHIME FRB Reduce UI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <header>
+        <h1>CHIME FRB Reduce UI</h1>
+        <span id="connection-status" class="status-indicator disconnected">Idle</span>
+    </header>
+
+    <div class="app-layout">
+        <!-- Left Panel: Controls -->
+        <div class="controls-panel">
+            <!-- Step 1: Basic Configuration -->
+            <section class="step-section">
+                <div class="step-header">
+                    <span class="step-number">1</span>
+                    <h2>Configuration</h2>
+                </div>
+
+                <div class="form-group">
+                    <div class="label-with-help">
+                        <label for="resource">Resource</label>
+                        <button type="button" class="help-btn" data-help="resource">?</button>
+                    </div>
+                    <div class="autocomplete-container" id="resource-autocomplete">
+                        <input type="text" id="resource" placeholder="Type to search resources..." autocomplete="off" required>
+                        <div class="autocomplete-dropdown" id="resource-dropdown"></div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <div class="label-with-help">
+                        <label for="instrument">Instrument</label>
+                        <button type="button" class="help-btn" data-help="instrument">?</button>
+                    </div>
+                    <input type="text" id="instrument" readonly placeholder="Auto-detected">
+                </div>
+
+                <div class="form-group">
+                    <div class="label-with-help">
+                        <label for="path_dir">Data Path</label>
+                        <button type="button" class="help-btn" data-help="path_dir">?</button>
+                    </div>
+                    <div class="input-with-button">
+                        <input type="text" id="path_dir" required placeholder="/path/to/data">
+                        <button type="button" class="btn btn-browse" id="btn-browse">Browse</button>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <div class="label-with-help">
+                        <label for="date">Observation Date</label>
+                        <button type="button" class="help-btn" data-help="date">?</button>
+                    </div>
+                    <div class="date-input-container">
+                        <div class="autocomplete-container" id="date-autocomplete">
+                            <input type="text" id="date" placeholder="YYYY-MM-DD or click to see existing..." autocomplete="off" required>
+                            <div class="autocomplete-dropdown" id="date-dropdown"></div>
+                        </div>
+                        <input type="date" id="date-picker" class="date-picker-hidden" tabindex="-1">
+                        <button type="button" class="btn btn-calendar" id="btn-calendar" title="Open calendar">📅</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Step 2: Quick Actions -->
+            <section class="step-section">
+                <div class="step-header">
+                    <span class="step-number">2</span>
+                    <h2>Quick Actions</h2>
+                    <button type="button" class="help-btn" data-help="quick_actions">?</button>
+                </div>
+
+                <div class="action-buttons-vertical">
+                    <button type="button" class="btn btn-action" id="btn-full-w-sens">
+                        <span class="btn-icon">🚀</span>
+                        <span class="btn-text">
+                            <strong>Full Reduction (with sensitivity)</strong>
+                            <small>Build, run, sens_func, flux, coadd, marz</small>
+                        </span>
+                    </button>
+                    <button type="button" class="btn btn-action" id="btn-full-wout-sens">
+                        <span class="btn-icon">⚡</span>
+                        <span class="btn-text">
+                            <strong>Full Reduction (no sensitivity)</strong>
+                            <small>Build, run, flux, coadd, marz</small>
+                        </span>
+                    </button>
+                </div>
+            </section>
+
+            <!-- Step 3: Individual Pipeline Steps -->
+            <section class="step-section">
+                <div class="step-header">
+                    <span class="step-number">3</span>
+                    <h2>Pipeline Steps</h2>
+                    <button type="button" class="help-btn" data-help="pipeline_steps">?</button>
+                </div>
+
+                <div class="pipeline-steps">
+                    <!-- Download -->
+                    <div class="pipeline-step">
+                        <label class="step-checkbox">
+                            <input type="checkbox" id="download">
+                            <span class="step-label">
+                                <strong>Download Data</strong>
+                                <button type="button" class="help-btn" data-help="download">?</button>
+                            </span>
+                        </label>
+                        <div class="step-options" id="download-options">
+                            <input type="text" id="progids" placeholder="Program IDs (comma-sep)">
+                            <input type="text" id="cookie_file" placeholder="Cookie file path">
+                        </div>
+                    </div>
+
+                    <!-- Build PypeIt Files -->
+                    <div class="pipeline-step">
+                        <label class="step-checkbox">
+                            <input type="checkbox" id="build_pypeit_files">
+                            <span class="step-label">
+                                <strong>Build PypeIt Files</strong>
+                                <button type="button" class="help-btn" data-help="build_pypeit_files">?</button>
+                            </span>
+                        </label>
+                    </div>
+
+                    <!-- Run PypeIt -->
+                    <div class="pipeline-step">
+                        <label class="step-checkbox">
+                            <input type="checkbox" id="run_pypeit">
+                            <span class="step-label">
+                                <strong>Run PypeIt</strong>
+                                <button type="button" class="help-btn" data-help="run_pypeit">?</button>
+                            </span>
+                        </label>
+                        <div class="step-options" id="run_pypeit-options">
+                            <label class="mini-checkbox">
+                                <input type="checkbox" id="no_qa">
+                                <span>Skip QA checks</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Create Sensitivity Functions -->
+                    <div class="pipeline-step">
+                        <label class="step-checkbox">
+                            <input type="checkbox" id="create_sens_func">
+                            <span class="step-label">
+                                <strong>Create Sensitivity Functions</strong>
+                                <button type="button" class="help-btn" data-help="create_sens_func">?</button>
+                            </span>
+                        </label>
+                    </div>
+
+                    <!-- Fluxing -->
+                    <div class="pipeline-step">
+                        <label class="step-checkbox">
+                            <input type="checkbox" id="fluxing">
+                            <span class="step-label">
+                                <strong>Fluxing</strong>
+                                <button type="button" class="help-btn" data-help="fluxing">?</button>
+                            </span>
+                        </label>
+                    </div>
+
+                    <!-- Coadding -->
+                    <div class="pipeline-step">
+                        <label class="step-checkbox">
+                            <input type="checkbox" id="coadding">
+                            <span class="step-label">
+                                <strong>Coadding</strong>
+                                <button type="button" class="help-btn" data-help="coadding">?</button>
+                            </span>
+                        </label>
+                        <div class="step-options" id="coadding-options">
+                            <div class="frb-select-row">
+                                <select id="coadd_frb" title="Select FRB to coadd (also filters SPAT lookup)">
+                                    <option value="">All FRBs</option>
+                                </select>
+                                <button type="button" class="btn btn-small" id="btn-refresh-frbs" title="Refresh FRB list from science files">🔄</button>
+                                <button type="button" class="btn btn-small" id="btn-lookup-spats" title="Find available SPATs for selected FRB">🔍 Lookup SPATs</button>
+                            </div>
+                            <div class="spat-input-row">
+                                <input type="text" id="coadd_spats" class="spat-input-wide" placeholder="SPATs: 0217 or blue:0217,red:0195 (click Lookup to find available SPATs)" title="SPAT values. For all cameras use camera:spat format (e.g., blue:0217,red:0195)">
+                            </div>
+                            <div id="spat-results" class="spat-results" style="display: none;"></div>
+                            <div class="coadd-options-row">
+                                <select id="coadd_camera" title="Camera to process. Select 'All cameras' and use camera:spat format above for both.">
+                                    <option value="">All cameras</option>
+                                </select>
+                                <input type="text" id="spat_offset" placeholder="Spatial offset (arcsec)">
+                            </div>
+                            <label class="mini-checkbox">
+                                <input type="checkbox" id="multiple_dates">
+                                <span>Include multiple dates</span>
+                            </label>
+                            <label class="mini-checkbox">
+                                <input type="checkbox" id="no_telluric">
+                                <span>Skip telluric correction</span>
+                            </label>
+                            <label class="mini-checkbox">
+                                <input type="checkbox" id="ignore_secondary">
+                                <span>Ignore secondary target</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Marz -->
+                    <div class="pipeline-step">
+                        <label class="step-checkbox">
+                            <input type="checkbox" id="marz">
+                            <span class="step-label">
+                                <strong>Run Marz</strong>
+                                <button type="button" class="help-btn" data-help="marz">?</button>
+                            </span>
+                        </label>
+                        <div class="step-options" id="marz-options">
+                            <div class="frb-select-row">
+                                <select id="single_FRB" title="Select FRB to run Marz on (from coadded folders)">
+                                    <option value="">All FRBs</option>
+                                </select>
+                                <button type="button" class="btn btn-small" id="btn-refresh-marz-frbs" title="Refresh FRB list from coadded folders">🔄</button>
+                            </div>
+                            <input type="text" id="error_pixels_wav" placeholder="Error pixels (e.g., 5577 5583)">
+                            <label class="mini-checkbox">
+                                <input type="checkbox" id="plot_next_best">
+                                <span>Plot next best redshifts</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Step 4: Visualization Tools -->
+            <section class="step-section">
+                <div class="step-header">
+                    <span class="step-number">4</span>
+                    <h2>Visualization Tools</h2>
+                    <button type="button" class="help-btn" data-help="visualization">?</button>
+                </div>
+
+                <div class="form-group">
+                    <div class="label-with-help">
+                        <label for="spec_file">Spectrum File</label>
+                    </div>
+                    <div class="input-with-button">
+                        <input type="text" id="spec_file" placeholder="Select a spec1d or spec2d file">
+                        <button type="button" class="btn btn-browse" id="btn-browse-spec">Browse</button>
+                    </div>
+                </div>
+
+                <div class="action-buttons-vertical">
+                    <button type="button" class="btn btn-tool" id="btn-show-2dspec">
+                        <span class="btn-icon">📊</span>
+                        <span class="btn-text">
+                            <strong>Show 2D Spectrum (GINGA)</strong>
+                            <small>View 2D spectrum to identify SPATs</small>
+                        </span>
+                    </button>
+                    <button type="button" class="btn btn-tool" id="btn-show-1dspec">
+                        <span class="btn-icon">📈</span>
+                        <span class="btn-text">
+                            <strong>Show 1D Spectrum</strong>
+                            <small>View extracted 1D spectrum</small>
+                        </span>
+                    </button>
+                    <button type="button" class="btn btn-tool" id="btn-list-slits">
+                        <span class="btn-icon">📋</span>
+                        <span class="btn-text">
+                            <strong>List Slits/SPATs</strong>
+                            <small>Show available SPATs in spec1d file</small>
+                        </span>
+                    </button>
+                </div>
+            </section>
+
+            <!-- Step 5: Upload Options -->
+            <section class="step-section">
+                <div class="step-header">
+                    <span class="step-number">5</span>
+                    <h2>Upload to CANFAR</h2>
+                    <button type="button" class="help-btn" data-help="upload">?</button>
+                </div>
+
+                <div class="checkbox-group">
+                    <label class="mini-checkbox">
+                        <input type="checkbox" id="upload_raw">
+                        <span>Raw data</span>
+                    </label>
+                    <label class="mini-checkbox">
+                        <input type="checkbox" id="upload_reduced">
+                        <span>Reduced data</span>
+                    </label>
+                    <label class="mini-checkbox">
+                        <input type="checkbox" id="upload_science">
+                        <span>Science products</span>
+                    </label>
+                    <label class="mini-checkbox">
+                        <input type="checkbox" id="upload_all">
+                        <span><strong>Upload all</strong></span>
+                    </label>
+                </div>
+            </section>
+
+            <!-- Step 6: Other Options -->
+            <section class="step-section">
+                <div class="step-header">
+                    <span class="step-number">6</span>
+                    <h2>Other Options</h2>
+                </div>
+
+                <div class="checkbox-group">
+                    <label class="mini-checkbox">
+                        <input type="checkbox" id="outsider">
+                        <span>Outsider mode (FRB not in FFFF-PZ)</span>
+                        <button type="button" class="help-btn" data-help="outsider">?</button>
+                    </label>
+                </div>
+            </section>
+
+            <!-- Run Controls -->
+            <section class="run-section">
+                <button type="button" class="btn btn-run" id="btn-run" disabled>
+                    Run Selected Steps
+                </button>
+                <button type="button" class="btn btn-cancel" id="btn-cancel" disabled>
+                    Cancel
+                </button>
+            </section>
+        </div>
+
+        <!-- Right Panel: Output & Help -->
+        <div class="output-panel">
+            <!-- Help Panel (toggleable) -->
+            <div id="help-panel" class="help-panel">
+                <div class="help-header">
+                    <h3>Help</h3>
+                    <button type="button" class="help-close" id="help-close">&times;</button>
+                </div>
+                <div id="help-content" class="help-content">
+                    <p class="help-placeholder">Click any <span class="help-btn-example">?</span> button to see help for that option.</p>
+                </div>
+            </div>
+
+            <!-- Output Terminal -->
+            <div class="output-container">
+                <div class="output-header">
+                    <h2>Output</h2>
+                    <div class="output-controls">
+                        <label class="mini-checkbox">
+                            <input type="checkbox" id="auto-scroll" checked>
+                            <span>Auto-scroll</span>
+                        </label>
+                        <button type="button" class="btn btn-small" id="btn-clear">Clear</button>
+                    </div>
+                </div>
+                <div id="output-terminal" class="terminal">
+                    <div class="terminal-content">
+                        <span class="welcome-msg">Ready. Configure options and click "Run Selected Steps" to start.</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Directory Browser Modal -->
+    <div id="browse-modal" class="modal" style="display:none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Select Directory</h3>
+                <button type="button" class="modal-close" id="modal-close">&times;</button>
+            </div>
+            <div class="modal-path">
+                <input type="text" id="browse-path-input" placeholder="Enter path...">
+                <button type="button" class="btn btn-small" id="btn-go">Go</button>
+            </div>
+            <div class="modal-body">
+                <div id="directory-list" class="directory-list"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" id="btn-modal-cancel">Cancel</button>
+                <button type="button" class="btn btn-primary" id="btn-select-path">Select This Directory</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- File Browser Modal (for spec files) -->
+    <div id="file-browse-modal" class="modal" style="display:none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Select Spectrum File</h3>
+                <button type="button" class="modal-close" id="file-modal-close">&times;</button>
+            </div>
+            <div class="modal-path">
+                <input type="text" id="file-browse-path-input" placeholder="Enter path...">
+                <button type="button" class="btn btn-small" id="file-btn-go">Go</button>
+            </div>
+            <div class="modal-body">
+                <div id="file-list" class="directory-list"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" id="file-btn-modal-cancel">Cancel</button>
+                <button type="button" class="btn btn-primary" id="file-btn-select">Select File</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
