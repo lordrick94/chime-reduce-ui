@@ -19,9 +19,14 @@ class JobStatus(Enum):
     CANCELLED = "cancelled"
 
 
+class JobType(Enum):
+    REDUCTION = "reduction"
+    HOST_ANALYSIS = "host_analysis"
+
+
 @dataclass
 class Job:
-    """Represents a reduction job."""
+    """Represents a reduction or host analysis job."""
     id: str
     resource: str
     date: str
@@ -34,6 +39,13 @@ class Job:
     finished_at: Optional[datetime] = None
     return_code: Optional[int] = None
     process: Optional[subprocess.Popen] = None
+    job_type: JobType = JobType.REDUCTION
+    config: dict = field(default_factory=dict)
+    result_files: dict = field(default_factory=dict)
+
+    def add_result_file(self, file_type: str, file_path: str):
+        """Add a result file to the job."""
+        self.result_files[file_type] = file_path
 
     def to_dict(self):
         """Convert job to dictionary for JSON serialization."""
@@ -49,6 +61,8 @@ class Job:
             "started_at": self.started_at.isoformat() if self.started_at else None,
             "finished_at": self.finished_at.isoformat() if self.finished_at else None,
             "return_code": self.return_code,
+            "job_type": self.job_type.value,
+            "result_files": self.result_files,
         }
 
 
@@ -59,7 +73,8 @@ class JobManager:
         self._jobs: dict[str, Job] = {}
         self._lock = threading.Lock()
 
-    def create_job(self, resource: str, date: str, path_dir: str, args: list) -> Job:
+    def create_job(self, resource: str, date: str, path_dir: str, args: list,
+                   job_type: JobType = JobType.REDUCTION, config: dict = None) -> Job:
         """Create a new job and add it to the manager."""
         job_id = str(uuid.uuid4())[:8]
         job = Job(
@@ -68,6 +83,8 @@ class JobManager:
             date=date,
             path_dir=path_dir,
             args=args,
+            job_type=job_type,
+            config=config or {},
         )
         with self._lock:
             self._jobs[job_id] = job
@@ -112,6 +129,13 @@ class JobManager:
         return False
 
     def _run_job(self, job: Job):
+        """Run the job based on its type."""
+        if job.job_type == JobType.HOST_ANALYSIS:
+            self._run_host_analysis_job(job)
+        else:
+            self._run_reduction_job(job)
+
+    def _run_reduction_job(self, job: Job):
         """Run the reduction job as a subprocess."""
         # Build command
         cmd = ["chime_ffff_pz_reduce", job.resource, job.date, job.path_dir] + job.args
@@ -162,6 +186,13 @@ class JobManager:
 
         job.finished_at = datetime.now()
         job.process = None
+
+    def _run_host_analysis_job(self, job: Job):
+        """Run host analysis job (implemented by host_analysis module)."""
+        # This will be called by the host_analysis module
+        # The actual implementation is in host_analysis._run_host_analysis_job_impl
+        from . import host_analysis
+        host_analysis._run_host_analysis_job_impl(job)
 
 
 def get_output_since(job: Job, last_index: int) -> tuple[list[str], int]:

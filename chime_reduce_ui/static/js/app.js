@@ -13,6 +13,11 @@ let highlightedIndex = -1;
 let datesList = [];
 let dateHighlightedIndex = -1;
 
+// Host Analysis State
+let discoveredFrbs = [];
+let selectedHostFrb = null;
+let hostAnalysisJobId = null;
+
 // LocalStorage keys
 const STORAGE_KEYS = {
     lastPath: 'chime_reduce_last_path',
@@ -116,6 +121,65 @@ const HELP_CONTENT = {
         title: "Outsider Mode",
         content: `<p>Enable this for FRBs that are not in the FFFF-PZ database.</p>
         <p>You will be prompted to manually enter the instrument name.</p>`
+    },
+    host_analysis: {
+        title: "Host Analysis",
+        content: `<p>Analyze FRB host galaxy spectra with multiple tools:</p>
+        <p><strong>Workflow:</strong></p>
+        <ol>
+            <li>Click "Discover" to find FRBs with available coadded spectra</li>
+            <li>Select an FRB from the dropdown</li>
+            <li>Choose analysis options</li>
+            <li>Click "Run Host Analysis"</li>
+        </ol>
+        <p>Results will appear below with plots and data tables.</p>`
+    },
+    host_frb: {
+        title: "FRB Selection",
+        content: `<p>Select an FRB with available coadded spectra.</p>
+        <p>The dropdown shows FRBs found in your data path with the number of available spectra.</p>
+        <p>Click "Discover" to search for FRBs in the current Resource/Date.</p>`
+    },
+    host_plot_spectrum: {
+        title: "Spectrum Visualization",
+        content: `<p>Create publication-quality spectrum plots with automatic flux/wavelength scaling.</p>
+        <p><strong>Smoothing:</strong> Gaussian kernel sigma in pixels (0 = no smoothing). Values of 2-5 typically work well.</p>
+        <p>The plot will include emission/absorption line identification if a redshift is provided.</p>`
+    },
+    host_run_ppxf: {
+        title: "pPXF Stellar Population Analysis",
+        content: `<p>Fit stellar population using pPXF (Penalized Pixel-Fitting):</p>
+        <ul>
+            <li>Stellar velocity and velocity dispersion</li>
+            <li>Age and metallicity</li>
+            <li>Stellar mass estimate</li>
+            <li>Emission line measurements</li>
+        </ul>
+        <p><strong>Redshift:</strong> Required for pPXF fitting. Enter the host galaxy redshift.</p>
+        <p><strong>Note:</strong> Requires MILES stellar templates (auto-downloaded).</p>`
+    },
+    host_run_bpt: {
+        title: "BPT Diagram",
+        content: `<p>Generate BPT (Baldwin-Phillips-Terlevich) diagram to classify galaxy ionization:</p>
+        <ul>
+            <li>Star-forming</li>
+            <li>Composite</li>
+            <li>AGN/Seyfert</li>
+            <li>LINER</li>
+        </ul>
+        <p><strong>Requires:</strong> pPXF analysis to extract emission line fluxes.</p>`
+    },
+    host_run_sed: {
+        title: "SED Fitting (CIGALE)",
+        content: `<p>Fit spectral energy distribution using CIGALE:</p>
+        <ul>
+            <li>Star formation rate (SFR)</li>
+            <li>Stellar mass</li>
+            <li>Dust attenuation</li>
+            <li>Age and metallicity</li>
+        </ul>
+        <p><strong>Note:</strong> Requires photometry from FFFF-PZ database.</p>
+        <p><strong>Warning:</strong> CIGALE must be installed separately.</p>`
     }
 };
 
@@ -176,6 +240,16 @@ const elements = {
     // FRB dropdown (marz)
     marzFrb: document.getElementById('single_FRB'),
     btnRefreshMarzFrbs: document.getElementById('btn-refresh-marz-frbs'),
+    // Host Analysis elements
+    hostFrb: document.getElementById('host_frb'),
+    btnDiscoverFrbs: document.getElementById('btn-discover-frbs'),
+    frbSpectraInfo: document.getElementById('frb-spectra-info'),
+    spectrumSelection: document.getElementById('spectrum-selection'),
+    spectrumCheckboxes: document.getElementById('spectrum-checkboxes'),
+    btnRunHostAnalysis: document.getElementById('btn-run-host-analysis'),
+    hostResultsContainer: document.getElementById('host-results-container'),
+    hostResultsPlots: document.getElementById('host-results-plots'),
+    hostResultsData: document.getElementById('host-results-data'),
 };
 
 // Pipeline stage checkboxes
@@ -731,6 +805,37 @@ function setupEventListeners() {
             refreshMarzFrbList();
         }
     });
+
+    // Host Analysis event listeners
+    elements.btnDiscoverFrbs.addEventListener('click', discoverFrbs);
+    elements.hostFrb.addEventListener('change', onFrbSelected);
+    elements.btnRunHostAnalysis.addEventListener('click', runHostAnalysis);
+
+    // Enable/disable BPT based on pPXF selection
+    document.getElementById('host_run_ppxf').addEventListener('change', (e) => {
+        const bptCheckbox = document.getElementById('host_run_bpt');
+        if (!e.target.checked) {
+            bptCheckbox.checked = false;
+            bptCheckbox.disabled = true;
+        } else {
+            bptCheckbox.disabled = false;
+        }
+    });
+
+    // Show/hide options for host analysis steps
+    ['host_plot_spectrum', 'host_run_ppxf', 'host_run_bpt'].forEach(id => {
+        const checkbox = document.getElementById(id);
+        const optionsDiv = document.getElementById(id + '-options');
+        if (checkbox && optionsDiv) {
+            checkbox.addEventListener('change', () => {
+                if (checkbox.checked) {
+                    optionsDiv.style.display = 'block';
+                } else {
+                    optionsDiv.style.display = 'none';
+                }
+            });
+        }
+    });
 }
 
 // Show help content
@@ -787,6 +892,7 @@ function buildJobConfig() {
         if (coaddFrb) config.coadd_single_frb = coaddFrb;  // Use same backend param name
         config.no_telluric = document.getElementById('no_telluric').checked;
         config.ignore_secondary = document.getElementById('ignore_secondary').checked;
+        config.use_boxcar = document.getElementById('use_boxcar').checked;
     }
 
     // Marz options
@@ -1452,4 +1558,282 @@ async function refreshMarzFrbList() {
         elements.btnRefreshMarzFrbs.disabled = false;
         elements.btnRefreshMarzFrbs.textContent = '🔄';
     }
+}
+
+// ========== Host Analysis Functions ==========
+
+async function discoverFrbs() {
+    const pathDir = elements.pathDir.value.trim();
+    const resource = elements.resource.value;
+    const date = elements.date.value.trim();
+
+    if (!pathDir || !resource || !date) {
+        appendOutput('[Host Analysis Error: Please fill in Resource, Date, and Path first]', 'error');
+        return;
+    }
+
+    // Check if path already contains resource and date (common mistake)
+    if (pathDir.includes(resource) && pathDir.includes(date)) {
+        appendOutput('[Host Analysis Warning: Data Path appears to already contain Resource and Date]', 'warning');
+        appendOutput(`[Host Analysis: Data Path should be just the base directory (e.g., /path/to/REDUCTION)]`, 'warning');
+        appendOutput('[Host Analysis: The system automatically appends /{Resource}/{Date}]', 'info');
+    }
+
+    elements.btnDiscoverFrbs.disabled = true;
+    elements.btnDiscoverFrbs.textContent = 'Searching...';
+
+    try {
+        const response = await fetch('/api/host/discover_frbs', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ path_dir: pathDir, resource, date }),
+        });
+
+        const data = await response.json();
+
+        if (data.error) {
+            appendOutput(`[Host Analysis Error: ${data.error}]`, 'error');
+            return;
+        }
+
+        discoveredFrbs = data.frbs || [];
+
+        // Populate FRB dropdown
+        elements.hostFrb.innerHTML = '<option value="">Select FRB...</option>';
+
+        if (discoveredFrbs.length === 0) {
+            appendOutput('[Host Analysis: No FRB directories found]', 'warning');
+            elements.hostFrb.disabled = true;
+            elements.btnRunHostAnalysis.disabled = true;
+        } else {
+            discoveredFrbs.forEach(frb => {
+                const option = document.createElement('option');
+                option.value = frb.frb_name;
+                option.textContent = `${frb.frb_name} (${frb.spectra_count} spectra)`;
+                elements.hostFrb.appendChild(option);
+            });
+            elements.hostFrb.disabled = false;
+            appendOutput(`[Host Analysis: Found ${discoveredFrbs.length} FRB(s) with spectra]`, 'success');
+        }
+    } catch (error) {
+        appendOutput(`[Host Analysis Error: ${error.message}]`, 'error');
+    } finally {
+        elements.btnDiscoverFrbs.disabled = false;
+        elements.btnDiscoverFrbs.textContent = '🔍 Discover';
+    }
+}
+
+async function onFrbSelected(e) {
+    const frbName = e.target.value;
+    if (!frbName) {
+        elements.frbSpectraInfo.style.display = 'none';
+        elements.spectrumSelection.style.display = 'none';
+        elements.btnRunHostAnalysis.disabled = true;
+        return;
+    }
+
+    selectedHostFrb = frbName;
+
+    // Fetch spectra details
+    const pathDir = elements.pathDir.value.trim();
+    const resource = elements.resource.value;
+    const date = elements.date.value.trim();
+
+    try {
+        const response = await fetch(`/api/host/get_spectra/${frbName}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ path_dir: pathDir, resource, date }),
+        });
+
+        const data = await response.json();
+
+        if (data.spectra && data.spectra.length > 0) {
+            let infoHtml = `<strong>Found ${data.spectra.length} spectra:</strong><br>`;
+            elements.frbSpectraInfo.innerHTML = infoHtml;
+            elements.frbSpectraInfo.style.display = 'block';
+
+            // Create checkboxes for spectrum selection
+            let checkboxesHtml = '';
+            data.spectra.forEach((spec, idx) => {
+                const specId = `spectrum_${idx}`;
+                const checked = idx === 0 && spec.instrument.includes('stitched') ? 'checked' :
+                               idx === 0 ? 'checked' : ''; // Auto-select first spectrum
+                checkboxesHtml += `
+                    <label class="mini-checkbox">
+                        <input type="checkbox" id="${specId}" value="${spec.filename}" ${checked}>
+                        <span><strong>${spec.instrument}:</strong> ${spec.filename}</span>
+                    </label>
+                `;
+            });
+            elements.spectrumCheckboxes.innerHTML = checkboxesHtml;
+            elements.spectrumSelection.style.display = 'block';
+            elements.btnRunHostAnalysis.disabled = false;
+        }
+    } catch (error) {
+        console.error('Error fetching spectra:', error);
+    }
+}
+
+async function runHostAnalysis() {
+    if (!selectedHostFrb) {
+        appendOutput('[Host Analysis Error: Please select an FRB first]', 'error');
+        return;
+    }
+
+    const pathDir = elements.pathDir.value.trim();
+    const resource = elements.resource.value;
+    const date = elements.date.value.trim();
+
+    // Get selected spectra
+    const selectedSpectra = [];
+    const checkboxes = elements.spectrumCheckboxes.querySelectorAll('input[type="checkbox"]:checked');
+    checkboxes.forEach(cb => {
+        selectedSpectra.push(cb.value);
+    });
+
+    if (selectedSpectra.length === 0) {
+        appendOutput('[Host Analysis Error: Please select at least one spectrum]', 'error');
+        return;
+    }
+
+    // Build analysis config
+    const config = {
+        frb_name: selectedHostFrb,
+        path_dir: pathDir,
+        resource,
+        date,
+        selected_spectra: selectedSpectra,
+        analyses: {
+            plot_spectrum: document.getElementById('host_plot_spectrum').checked,
+            run_ppxf: document.getElementById('host_run_ppxf').checked,
+            run_bpt: document.getElementById('host_run_bpt').checked,
+            run_sed: document.getElementById('host_run_sed').checked,
+        },
+        params: {
+            plot_smoothing: parseFloat(document.getElementById('plot_smoothing').value) || 0,
+            ppxf_redshift: parseFloat(document.getElementById('ppxf_redshift').value) || null,
+        }
+    };
+
+    // Check at least one analysis selected
+    const hasAnalysis = Object.values(config.analyses).some(v => v);
+    if (!hasAnalysis) {
+        appendOutput('[Host Analysis Error: Please select at least one analysis]', 'error');
+        return;
+    }
+
+    appendOutput('[Starting host analysis...]', 'info');
+
+    try {
+        const response = await fetch('/api/host/run_analysis', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(config),
+        });
+
+        const data = await response.json();
+
+        if (data.job_id) {
+            hostAnalysisJobId = data.job_id;
+            appendOutput(`[Host Analysis Job ID: ${hostAnalysisJobId}]`, 'info');
+            connectToStream(hostAnalysisJobId);
+            pollHostResults(hostAnalysisJobId);
+        } else if (data.error) {
+            appendOutput(`[Error: ${data.error}]`, 'error');
+        }
+    } catch (error) {
+        appendOutput(`[Error: ${error.message}]`, 'error');
+    }
+}
+
+function pollHostResults(jobId) {
+    const pollInterval = setInterval(async () => {
+        try {
+            const response = await fetch(`/api/host/results/${jobId}`);
+            const data = await response.json();
+
+            if (data.status === 'completed') {
+                clearInterval(pollInterval);
+                if (data.results) {
+                    displayHostResults(data.results, jobId);
+                }
+            } else if (data.status === 'failed' || data.status === 'cancelled') {
+                clearInterval(pollInterval);
+            }
+        } catch (error) {
+            console.error('Error polling results:', error);
+        }
+    }, 2000);
+}
+
+function displayHostResults(results, jobId) {
+    elements.hostResultsContainer.style.display = 'block';
+
+    // Display plots
+    const plotsHtml = Object.entries(results.plots || {}).map(([type, path]) => {
+        return `
+            <div class="result-plot">
+                <h4>${formatPlotTitle(type)}</h4>
+                <img src="/api/host/plot/${jobId}/${type}" alt="${type}">
+            </div>
+        `;
+    }).join('');
+    elements.hostResultsPlots.innerHTML = plotsHtml;
+
+    // Display data tables
+    let dataHtml = '';
+    if (results.ppxf_results) {
+        dataHtml += formatPpxfResults(results.ppxf_results);
+    }
+    if (results.bpt_classification) {
+        dataHtml += `<p style="margin-top: 1rem;"><strong>BPT Classification:</strong> ${results.bpt_classification.classification}</p>`;
+    }
+    elements.hostResultsData.innerHTML = dataHtml;
+
+    appendOutput('[Host Analysis completed - results displayed above]', 'success');
+
+    // Scroll to results
+    elements.hostResultsContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function formatPlotTitle(type) {
+    const titles = {
+        'spectrum_plot': 'Spectrum Visualization',
+        'spectrum_plot_KASTb': 'Spectrum (Blue)',
+        'spectrum_plot_KASTr': 'Spectrum (Red)',
+        'spectrum_plot_0': 'Spectrum',
+        'spectrum_plot_1': 'Spectrum (Alt)',
+        'ppxf_fit': 'pPXF Stellar Population Fit',
+        'bpt_diagram': 'BPT Diagram',
+        'sed_fit': 'SED Fit'
+    };
+    return titles[type] || type.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+}
+
+function formatPpxfResults(ppxfData) {
+    if (!ppxfData.results || ppxfData.results.length === 0) {
+        return '<p>No pPXF results available</p>';
+    }
+
+    let html = '<table class="results-table">';
+    html += '<tr><th colspan="2">pPXF Results</th></tr>';
+
+    // If multiple instruments, show all
+    ppxfData.results.forEach((result, i) => {
+        if (ppxfData.results.length > 1) {
+            html += `<tr><td colspan="2" style="font-weight: bold; background: var(--bg-secondary);">${result.instrument || `Spectrum ${i + 1}`}</td></tr>`;
+        }
+
+        html += `<tr><td>Redshift</td><td>${ppxfData.redshift.toFixed(4)}</td></tr>`;
+        if (result.velocity !== null) html += `<tr><td>Velocity</td><td>${result.velocity.toFixed(1)} km/s</td></tr>`;
+        if (result.sigma !== null) html += `<tr><td>Velocity Dispersion</td><td>${result.sigma.toFixed(1)} km/s</td></tr>`;
+        if (result.metallicity !== null) html += `<tr><td>Metallicity [M/H]</td><td>${result.metallicity.toFixed(2)}</td></tr>`;
+        if (result.age_gyr !== null) html += `<tr><td>Age</td><td>${result.age_gyr.toFixed(2)} Gyr</td></tr>`;
+        if (result.log_mstar !== null) html += `<tr><td>Log Stellar Mass</td><td>${result.log_mstar.toFixed(2)} M☉</td></tr>`;
+        if (result.chi2_dof !== null) html += `<tr><td>Chi²/DOF</td><td>${result.chi2_dof.toFixed(2)}</td></tr>`;
+    });
+
+    html += '</table>';
+    return html;
 }

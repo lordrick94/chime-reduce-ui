@@ -116,6 +116,8 @@ def register_routes(app):
                 args.extend(["--camera", data["coadd_camera"]])
             if data.get("ignore_secondary"):
                 args.append("--ignore_secondary")
+            if data.get("use_boxcar"):
+                args.append("--use_boxcar")
 
         if data.get("no_telluric"):
             args.append("--no_telluric")
@@ -623,3 +625,7 @@ def register_routes(app):
             })
         except PermissionError:
             return jsonify({"error": "Permission denied", "path": path}), 403
+
+    # Register host analysis routes
+    from .host_analysis import register_host_analysis_routes
+    register_host_analysis_routes(app, app.job_manager)

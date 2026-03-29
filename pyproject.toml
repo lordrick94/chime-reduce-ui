@@ -37,6 +37,11 @@ dev = [
     "black",
     "ruff",
 ]
+host-analysis = [
+    "chime-host-analysis",
+    "ppxf>=8.0",
+    "linetools",
+]
 
 [project.scripts]
 chime-reduce-ui = "chime_reduce_ui.app:main"

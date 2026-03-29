@@ -207,6 +207,10 @@
                                 <input type="checkbox" id="ignore_secondary">
                                 <span>Ignore secondary target</span>
                             </label>
+                            <label class="mini-checkbox">
+                                <input type="checkbox" id="use_boxcar">
+                                <span>Use boxcar extraction</span>
+                            </label>
                         </div>
                     </div>
 
@@ -320,6 +324,125 @@
                         <span>Outsider mode (FRB not in FFFF-PZ)</span>
                         <button type="button" class="help-btn" data-help="outsider">?</button>
                     </label>
+                </div>
+            </section>
+
+            <!-- Step 7: Host Analysis -->
+            <section class="step-section">
+                <div class="step-header">
+                    <span class="step-number">7</span>
+                    <h2>Host Analysis</h2>
+                    <button type="button" class="help-btn" data-help="host_analysis">?</button>
+                </div>
+
+                <!-- Resource/Date Note -->
+                <div class="form-group">
+                    <label class="host-analysis-note">
+                        Uses Resource, Data Path, and Date from Configuration (Step 1) above
+                    </label>
+                    <label class="host-analysis-note" style="margin-top: 0.5rem; color: var(--accent-blue);">
+                        ⓘ Data Path should be the base directory only (e.g., /path/to/REDUCTION)<br>
+                        The system will automatically append {Resource}/{Date}
+                    </label>
+                </div>
+
+                <!-- FRB Selection -->
+                <div class="form-group">
+                    <div class="label-with-help">
+                        <label for="host_frb">Select FRB</label>
+                        <button type="button" class="help-btn" data-help="host_frb">?</button>
+                    </div>
+                    <div class="input-with-button">
+                        <select id="host_frb" disabled>
+                            <option value="">Discover FRBs first...</option>
+                        </select>
+                        <button type="button" class="btn btn-small" id="btn-discover-frbs" title="Find FRBs with spectra">🔍 Discover</button>
+                    </div>
+                    <div id="frb-spectra-info" class="info-text" style="display:none;"></div>
+
+                    <!-- Spectrum Selection -->
+                    <div id="spectrum-selection" style="display:none; margin-top: 1rem;">
+                        <label style="font-weight: 600; margin-bottom: 0.5rem; display: block;">Select spectra to analyze:</label>
+                        <div id="spectrum-checkboxes" class="checkbox-group"></div>
+                    </div>
+                </div>
+
+                <!-- Analysis Options -->
+                <div class="pipeline-steps">
+                    <!-- Spectrum Visualization -->
+                    <div class="pipeline-step">
+                        <label class="step-checkbox">
+                            <input type="checkbox" id="host_plot_spectrum">
+                            <span class="step-label">
+                                <strong>Spectrum Visualization</strong>
+                                <button type="button" class="help-btn" data-help="host_plot_spectrum">?</button>
+                            </span>
+                        </label>
+                        <div class="step-options" id="host_plot_spectrum-options">
+                            <label for="plot_smoothing" style="font-size: 0.85rem; margin-bottom: 0.25rem; display: block;">Smoothing (σ in pixels, 0=none):</label>
+                            <input type="number" id="plot_smoothing" placeholder="0" min="0" step="0.1" value="0" style="width: 100%;">
+                        </div>
+                    </div>
+
+                    <!-- pPXF Analysis -->
+                    <div class="pipeline-step">
+                        <label class="step-checkbox">
+                            <input type="checkbox" id="host_run_ppxf">
+                            <span class="step-label">
+                                <strong>pPXF Stellar Population</strong>
+                                <button type="button" class="help-btn" data-help="host_run_ppxf">?</button>
+                            </span>
+                        </label>
+                        <div class="step-options" id="host_run_ppxf-options">
+                            <input type="number" id="ppxf_redshift" placeholder="Redshift (required)" step="0.0001" style="width: 100%;">
+                        </div>
+                    </div>
+
+                    <!-- BPT Diagram -->
+                    <div class="pipeline-step">
+                        <label class="step-checkbox">
+                            <input type="checkbox" id="host_run_bpt">
+                            <span class="step-label">
+                                <strong>BPT Diagram</strong>
+                                <button type="button" class="help-btn" data-help="host_run_bpt">?</button>
+                            </span>
+                        </label>
+                        <div class="step-options" id="host_run_bpt-options">
+                            <label class="mini-checkbox">
+                                <input type="checkbox" id="bpt_requires_ppxf" checked disabled>
+                                <span>Requires pPXF results</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- SED Fitting -->
+                    <div class="pipeline-step">
+                        <label class="step-checkbox">
+                            <input type="checkbox" id="host_run_sed">
+                            <span class="step-label">
+                                <strong>SED Fitting (CIGALE)</strong>
+                                <button type="button" class="help-btn" data-help="host_run_sed">?</button>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Analysis Controls -->
+                <div class="action-buttons-vertical" style="margin-top: 1rem;">
+                    <button type="button" class="btn btn-action" id="btn-run-host-analysis" disabled>
+                        <span class="btn-icon">🔬</span>
+                        <span class="btn-text">
+                            <strong>Run Host Analysis</strong>
+                            <small>Selected analyses on chosen FRB</small>
+                        </span>
+                    </button>
+                </div>
+
+                <!-- Results Display -->
+                <div id="host-results-container" style="display:none;">
+                    <h3>Analysis Results</h3>
+                    <div id="host-results-plots" class="results-plot-grid"></div>
+                    <div id="host-results-data" class="results-data-section"></div>
                 </div>
             </section>
 
